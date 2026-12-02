@@ -3,7 +3,6 @@ code.indent{
 }
 
 body {
-    background-color: clear;
     width: 60%;
     border: 15px clear;
     padding: 50px;
@@ -25,4 +24,21 @@ li {
     display: inline-block;
     margin-top: 1.2em;
     margin-bottom: 0.3em;
+}
+
+.random-archive summary {
+    display: block;
+    width: fit-content;
+    margin-left: 1.5em;
+    color: LinkText;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.random-archive summary::-webkit-details-marker {
+    display: none;
+}
+
+.random-archive[open] summary {
+    display: none;
 }

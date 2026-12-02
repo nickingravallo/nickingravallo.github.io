@@ -1,0 +1,9 @@
+---
+---
+
+@import url("{{ '/site.css' | relative_url }}");
+@import "{{ site.theme }}";
+
+body {
+    background-color: transparent;
+}
