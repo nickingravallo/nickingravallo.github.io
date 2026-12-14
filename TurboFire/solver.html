@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TurboFire is a free poker solver</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      background: #fff;
+    }
+
+    .menu {
+      position: absolute;
+      inset: clamp(20px, 4vmin, 40px) auto auto clamp(20px, 4vmin, 40px);
+      display: grid;
+      justify-items: start;
+      color: #111;
+      font: 20px/1.4 Helvetica, Arial, sans-serif;
+    }
+
+    main {
+      width: min(82vw, 74vh, 640px);
+      perspective: 1800px;
+    }
+
+    @media (max-width: 960px) and (max-aspect-ratio: 3/2) {
+      main { max-width: max(96px, calc(90svh - 160px)); }
+    }
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      transform: rotateX(-10deg);
+      animation: spin 4s linear infinite;
+    }
+
+    @keyframes spin {
+      from { transform: rotateX(-10deg) rotateY(0deg); }
+      to   { transform: rotateX(-10deg) rotateY(360deg); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      img { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="menu">
+    <span>about</span>
+    <span>download</span>
+  </div>
+  <main>
+    <img src="../Random/20261130/turbofire.png" width="1080" height="1080"
+         alt="TurboFire is a free poker solver">
+  </main>
+</body>
+</html>
