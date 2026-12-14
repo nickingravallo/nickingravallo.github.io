@@ -9,12 +9,15 @@
   <style>
     body {
       display: grid;
+      grid-template-rows: 1fr auto 1fr;
+      height: 100svh;
       place-items: center;
     }
 
-    .menu { position: absolute; }
+    .menu { align-self: start; }
 
     main {
+      margin-top: 24px;
       width: min(82vw, 74vh, 640px);
     }
 
@@ -24,7 +27,7 @@
   </style>
 </head>
 <body>
-  <nav class="menu">
+  <nav class="menu marquee">
     <a href="about.html">about</a>
     <div>
       <a href="https://github.com/nickingravallo/TurboFire">github</a>
