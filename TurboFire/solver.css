@@ -26,7 +26,17 @@ body {
   text-decoration: none;
 }
 
-.menu a:hover {
+.menu button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.menu a:hover,
+.menu button:hover {
   text-decoration: underline;
 }
 
