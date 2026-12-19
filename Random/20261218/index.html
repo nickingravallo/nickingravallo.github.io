@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="../../site.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Showing LLMs think into the future through pizza recipes</title>
+    <style>
+        code { font-size: 14px; }
+
+        body {
+            width: 60%;
+            padding: 50px;
+            margin: auto;
+            font: 17px Helvetica, sans-serif;
+        }
+    </style>
+    <link rel="stylesheet" href="../../article-responsive.css">
+</head>
+<body>
+    <code><a href="../../index.html">&lt; back</a></code>
+    <hr>
+
+    <main>
+        <header style="text-align: center">
+            <h1>Showing LLMs think into the future through pizza recipes</h1>
+            <p>Small models like Qwen 2.5 3B can think far into the future</p>
+            <em><time datetime="2026-12-18">December 18, 2026</time></em>
+            <hr>
+        </header>
+        <p>Have you ever noticed how well LLMs can plan ahead when writing a rhyming poem? People online often describe them as simple next-token predictors. But a model's hidden state can represent multiple concepts at once before it generates a single token. Larger models can represent more abstract concepts, which may help them handle several tasks at once and work on them for days at a time.</p>
+
+        <p>An easy way to explore this idea is to ask a model for a recipe and look for concepts associated with it. When you think of a pizza recipe, what comes to mind? I immediately think of cheese, dough, sauce, and baking. Can we spot those concepts in the model before it starts writing the recipe?</p>
+
+        <p>We can pause a model during inference and see which neurons are active as it processes each token. Researchers can use this technique to investigate whether a model's responses are misleading or to explore which tokens it might generate later.</p>
+
+        <p>For our lighthearted pizza example, we can give Qwen 2.5 3B the prompt “give me a pizza recipe” and take a snapshot of its activations at each layer. Then we can compare those activations with the ones we get for concepts we <i>think</i> the model might already be considering, such as <i>dough</i>, <i>sauce</i>, and <i>baking</i>.</p>
+
+        <p>I built a small visualizer to explore which concepts show up as the model processes each word in the prompt. When we compare “pizza” with “tomato,” we can see several shared activations across the model's 36 layers.</p>
+
+        <img src="qwen-pizza-tomato.png" width="2560" height="1440" alt="Qwen activation comparison between “pizza” in the prompt and “tomato” across 36 layers.">
+
+        <p>We can also see overlap with several concepts at once, from ingredients like tomatoes and pepperoni to the process of baking!</p>
+
+        <img src="qwen-pizza-tomato-baking-pepperoni.png" width="2560" height="1440" alt="Shared activations between “pizza” and the words “tomato,” “baking,” and “pepperoni.”">
+    </main>
+</body>
+</html>
