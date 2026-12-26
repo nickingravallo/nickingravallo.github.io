@@ -42,3 +42,23 @@ li {
 .random-archive[open] summary {
     display: none;
 }
+
+.whoami {
+    position: relative;
+}
+
+.solver-link {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 100%;
+    max-width: max(0px, 100% - 10em);
+    aspect-ratio: 1;
+}
+
+.solver-link img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}

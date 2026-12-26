@@ -7,36 +7,49 @@
   <link rel="stylesheet" href="solver.css">
   <script defer src="turbofire-logo.js"></script>
   <script defer src="random-ukg.js"></script>
-  <script defer src="download.js"></script>
   <style>
     body {
-      display: grid;
-      grid-template-rows: 1fr auto 1fr;
-      height: 100svh;
-      place-items: center;
+      box-sizing: border-box;
+      padding-bottom: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
     }
 
-    .menu { align-self: start; }
+    .menu .links { justify-items: start; }
 
     main {
-      margin-top: 24px;
-      width: min(82vw, 74vh, 640px);
+      width: min(640px, 100% - 40px);
+      text-align: center;
     }
 
-    @media (max-width: 960px) and (max-aspect-ratio: 3/2) {
-      main { max-width: max(96px, calc(90svh - 160px)); }
+    p { margin: 0; }
+    p + p { margin-top: 1em; }
+
+    turbofire-logo {
+      width: min(70vw, 320px);
+      margin-top: auto;
     }
   </style>
 </head>
 <body>
   <nav class="menu marquee">
-    <a href="about.html">about</a>
+    <div class="links">
+      <a href="privacy.html">privacy policy</a>
+      <a href="terms.html">terms of use</a>
+    </div>
     <div>
       <a href="https://github.com/nickingravallo/TurboFire">github</a>
-      <a id="download" href="https://www.apple.com/app-store/">download</a>
-      <button type="button" id="random-ukg" title="Open a random UK garage track in a new tab">random ukg</button>
+      <a id="download" href="https://github.com/nickingravallo/TurboFire/releases/latest">download</a>
     </div>
   </nav>
-  <main><turbofire-logo></turbofire-logo></main>
+  <main>
+    <p>TurboFire is a free open source game theory optimal poker solver designed for Mac and iOS (App Store)</p>
+
+    <p>Optimizations are in place on iOS to make sure lower ram devices can use it, but 12GB+ is recommended</p>
+  </main>
+  <turbofire-logo></turbofire-logo>
+  <button type="button" id="random-ukg" title="Open a random UK garage track in a new tab">play some ukg</button>
 </body>
 </html>
