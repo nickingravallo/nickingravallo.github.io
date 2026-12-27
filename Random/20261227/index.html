@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="../../site.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>synthetic data</title>
+    <style>
+        code { font-size: 14px; }
+
+        body {
+            width: 60%;
+            padding: 50px;
+            margin: auto;
+            font: 17px Helvetica, sans-serif;
+        }
+
+        .example-hand {
+            margin: 1em 0 1em 1.25em;
+        }
+
+        .example-hand figcaption {
+            font-size: 14px;
+            font-style: italic;
+        }
+
+        .example-hand pre {
+            margin: 0.5em 0 0;
+            font-size: 13px;
+            line-height: 1.2;
+        }
+    </style>
+    <link rel="stylesheet" href="../../article-responsive.css">
+</head>
+<body>
+    <code><a href="../../index.html">&lt; back</a></code>
+    <hr>
+
+    <main>
+        <header style="text-align: center">
+            <h1>synthetic data</h1>
+            <p><em>there's been a load of compromising<br>
+            on the road to my horizon</em></p>
+            <em><time datetime="2026-12-27">December 27, 2026</time></em>
+            <hr>
+        </header>
+
+        <p>In the new year I’m hoping to kick off a pre-train for a full-tree version of <a href="../20260824/index.html">nashgpt</a> which is a transformer model built off <a href="https://github.com/nickingravallo/TurboFire">TurboFire</a>, a poker solver. To accomplish this train, the pretrain base will contain range-only solves for dominant actions and hole cards will be introduced during fine tuning.</p>
+
+        <p>The new architecture of TurboFire is disgustingly parallelizable and scalable. A full tree solve for a single raise pot or 3 bet pot and 15-25% ranges requires only ~8-12GB of RAM with four threads per process. Unfortunately my M3 MacBook Air or my old 2017 i5-7400 build will not suffice unless I want to nuke my battery or power bill. The most efficient method of data generation appears to be scaling out to a VM with 256 vCPUs and nearing a TB+ of RAM. With a bit of modification to the architecture such as checkpoints added into solves, I should be able to use spot compute which should be 50-80% cheaper than on-demand and quick spin up TurboFire instances with its data dumped to an S3 bucket. 
+
+        <p>I’m hoping to generate ~4B tokens worth of data from my solver. With 1755 unique flops, and 6+ different stack depths, I’m potentially looking at ~10-20k unique flop solves. Extrapolating from the following generic hands it’ll likely lead to 32GB worth of generated training data to reach 4B tokens. The vocabulary is at the bottom of the page.</p>
+
+        <figure class="example-hand">
+            <figcaption>(example hand)</figcaption>
+            <pre>&lt;START&gt;
+&lt;STACK&gt; P1 97 P2 97
+
+&lt;FLOP&gt; A s K d Q h
+&lt;POT&gt; 6
+P1 BET_33 2 &lt;STACK&gt; 95 &lt;POT&gt; 8
+P2 CALL 2 &lt;STACK&gt; 95 &lt;POT&gt; 10
+
+&lt;TURN&gt; 3 d
+&lt;POT&gt; 10
+P1 BET_33 3.33 &lt;STACK&gt; 91.67 &lt;POT&gt; 13.33
+P2 RAISE_250P 44.98 &lt;STACK&gt; 50.02 &lt;POT&gt; 58.31
+P1 CALL 41.65 &lt;STACK&gt; 50.02 &lt;POT&gt; 99.96
+
+&lt;RIVER&gt; 2 d
+&lt;POT&gt; 99.96
+P1 CHECK &lt;STACK&gt; 50.02 &lt;POT&gt; 99.96
+P2 CHECK &lt;STACK&gt; 50.02 &lt;POT&gt; 99.96
+
+&lt;SHOWDOWN&gt;
+&lt;HAND_END&gt;</pre>
+        </figure>
+
+        <p>I do not intend to make the model compute pot math, those tokens will simply provide context. The harness surrounding the model will bring the context to an action token, with the model itself choosing the specific action. For the model architecture, the plan to create a pretrain base that’s ~6-10M parameters with a hidden size of 256 at 8 attention heads and 8 layers. The flop solve version of nashgpt did not utilize its size, with many weak neurons and unusually quiet layers at ~25M params.</p>
+
+	<p>On a final note, it's shocking how far off the instincts of LLMs I used to assist in previous trains were from the actual architecture needed. Even 6.3 Astra is unable to intuit that suits and ranks should be different tokens. I doubt that it's intentional, but it shows that models that I consider significantly more intelligent than me still have considerable blindspots. 
+
+        <details>
+            <summary>Vocabulary</summary>
+            <pre>&lt;START&gt;
+&lt;STACK&gt;
+&lt;FLOP&gt;
+&lt;TURN&gt;
+&lt;RIVER&gt;
+&lt;POT&gt;
+&lt;SHOWDOWN&gt;
+&lt;HAND_END&gt;
+P1
+P2
+A
+K
+Q
+J
+T
+9
+8
+7
+6
+5
+4
+3
+2
+s
+h
+d
+c
+0
+1
+.
+CHECK
+FOLD
+CALL
+CALL_ALL_IN
+BET_33
+BET_ALL_IN
+RAISE_250P
+RAISE_ALL_IN</pre>
+        </details>
+    </main>
+</body>
+</html>

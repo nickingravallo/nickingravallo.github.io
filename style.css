@@ -47,12 +47,21 @@ li {
     position: relative;
 }
 
+.whoami ul {
+    padding-right: 4.5em;
+}
+
+.whoami li span {
+    display: inline-block;
+    max-width: 100%;
+}
+
 .solver-link {
     position: absolute;
     right: 0;
     bottom: 0;
     height: 100%;
-    max-width: max(0px, 100% - 10em);
+    max-width: 4em;
     aspect-ratio: 1;
 }
 

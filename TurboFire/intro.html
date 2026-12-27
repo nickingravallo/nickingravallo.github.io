@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurboFire — Flashing lights warning</title>
+<style>
+  :root { --pink: #ff298e; background: black; color: var(--pink); font: 20px Helvetica, Arial, sans-serif; }
+  body { margin: 0; }
+  canvas, main { position: fixed; inset: 0; width: 100%; height: 100%; }
+  main { display: grid; place-items: center; text-align: center; }
+  [hidden] { display: none; }
+  svg { width: clamp(42px, 8vmin, 78px); }
+  h1 { display: block; font-weight: 400; letter-spacing: -.05em; transform: scaleX(.8); }
+  h1 { margin: .23em 0 .48em; font-size: min(14vw, 13vh); line-height: .92; }
+  a { color: inherit; position: fixed; background: black; top: 2vmin; right: 2vmin; padding: 12px; font-size: 16px; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<canvas aria-hidden="true"></canvas>
+<main>
+  <section>
+    <svg viewBox="0 0 64 56" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+      <path d="M32 3 61 53H3Z M32 20V37 M32 41V45"/>
+    </svg>
+    <h1>warning<br>flashing lights</h1>
+  </section>
+</main>
+<a href="solver.html">skip intro ↗</a>
+<script>
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const warning = document.querySelector('main');
+const skip = document.querySelector('a');
+const pink = getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
+const rainbow = Array.from({length: 12}, (_, i) => `hsl(${i * 30} 100% 54%)`);
+const {sin, cos, hypot, PI, min, max} = Math;
+let width, height, focal, players, start;
+let cameraX = 0;
+const eye = 1.62;
+const poseInterval = .25;
+const sway = t => .24*sin(t*1.1);
+const bob = t => 2*cos(t*3);
+const add = (a,b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]];
+const mul = (a,k) => [a[0]*k, a[1]*k, a[2]*k];
+const sub = (a,b) => add(a,mul(b,-1));
+const mix = (a,b,k) => add(a,mul(sub(b,a),k));
+const unit = v => mul(v,1/hypot(...v));
+const cross = ([x,y,z],[a,b,c]) => [y*c-z*b,z*a-x*c,x*b-y*a];
+const project = ([x,y,z]) => [(x-cameraX)*focal/z, (eye-y)*focal/z];
+
+function resize() {
+  width = innerWidth;
+  height = innerHeight;
+  const ratio = min(devicePixelRatio,2);
+  canvas.width = width*ratio;
+  canvas.height = height*ratio;
+  ctx.scale(ratio,ratio);
+  ctx.lineJoin = 'round';
+  focal = min(height*.96, width*1.55);
+  // Each patrol is anchored at its stopping point. The two path segments
+  // share that point, so the character can pivot there without drifting.
+  // screen x/y, depth, heading, turn (radians), m/s, stop time, pause, crouch
+  players = [
+    [.265,.335,20.0,  .18, 3.14, 1.21,1.92,1.06,.18],
+    [.475,.235,19.5,-1.29, 2.53, 1.54,2.80, .77,.95],
+    [.701,.355,21.0, 3.44,-3.48, 1.06,1.28,1.34,.51],
+    [.314,.531,18.4, -.44, 2.78, 1.68,2.22, .73,.83],
+    [.644,.547,19.3, 2.68,-3.03, 1.31,2.64,1.16,.08],
+    [.334,.751,20.4,  .56,-3.56, 1.43,2.41,1.43,1.0],
+    [.537,.707,18.8, 3.12,-3.77,  .97,3.37, .86,.31]
+  ].map(([x,y,z,yaw,turn,speed,stop,pause,crouch],i) => ({
+    pivot:[(x-.5)*width*z/focal, eye-(y-.5)*height*z/focal, z],
+    yaw,turn,speed,stop,pause,crouch,phase:i*.37,color:i*5,poses:[]
+  }));
+}
+resize();
+addEventListener('resize', resize);
+
+function smooth(x) {
+  x = max(0,min(1,x));
+  return x*x*(3-2*x);
+}
+function motion(player,t) {
+  const {pivot,yaw,turn,speed,stop,pause,crouch,phase} = player;
+  const end = stop+pause;
+  const u = (t-stop)/pause;
+  const angle = yaw + turn*smooth((u-.12)/.76);
+  const forward = [cos(angle),0,sin(angle)];
+  const side = [-sin(angle),0,cos(angle)];
+  const ramp = .32;
+  const moving = max(0,stop-t,t-end);
+  const gait = min(1,moving/ramp);
+  // Integral of the velocity ramp. Drive step timing from distance travelled.
+  const distance = speed*(moving < ramp ? moving*gait/2 : moving-ramp/2);
+  const root = add(pivot,mul(forward,t<stop ? -distance : distance));
+  const planted = smooth((t-stop+ramp)/ramp)*smooth((end+ramp-t)/ramp);
+  const pivotStep = sin(PI*smooth(u));
+  const duck = crouch*planted*(1-.35*pivotStep);
+  const lean = .032*sin(t*4+phase)+.18*duck;
+  const scan = .43*Math.sign(turn)*pivotStep + .06*sin(t*3+phase);
+  return {root,forward,side,gait,distance,duck,lean,scan,pivotStep};
+}
+
+function polygon(points) {
+  const path = new Path2D();
+  path.moveTo(...points[0]);
+  for (let i=1; i<points.length; i++) path.lineTo(...points[i]);
+  path.closePath();
+  return path;
+}
+function line(points,color,weight=1) {
+  ctx.beginPath();
+  ctx.moveTo(...points[0]);
+  for (let i=1; i<points.length; i++) ctx.lineTo(...points[i]);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = weight;
+  ctx.stroke();
+}
+
+// The projected convex hull is the visible boundary of each solid. All
+// hulls wind the same way, so one nonzero fill hides every interior edge.
+function hull(points) {
+  points.sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+  const edge = [];
+  function append(c,base) {
+    while (edge.length >= base+2) {
+      const a = edge[edge.length-2], b = edge[edge.length-1];
+      if ((b[0]-a[0])*(c[1]-a[1]) > (b[1]-a[1])*(c[0]-a[0])) break;
+      edge.pop();
+    }
+    edge.push(c);
+  }
+  for (const p of points) append(p,0);
+  const base = edge.length-1;
+  for (let i=points.length-2; i>=0; i--) append(points[i],base);
+  return polygon(edge);
+}
+
+const up = [0,1,0];
+const circle = Array.from({length:10},(_,i) => [cos(i*PI/5),sin(i*PI/5)]);
+function body(player,t) {
+  const {phase,speed} = player;
+  const {root,forward,side,gait,distance,duck,lean,scan,pivotStep} = motion(player,t);
+  const world = ([x,y,z]) => add(root,add(mul(forward,x),add(mul(up,y),mul(side,z))));
+  const screen = v => project(world(v));
+  const mask = new Path2D();
+  function solid(vertices) {
+    mask.addPath(hull(vertices.map(screen)));
+  }
+  // Tapered elliptical cross sections around a bone, in character space.
+  function limb(a,b,rings) {
+    const axis = unit(sub(b,a));
+    const u = unit(cross(axis,[0,0,1]));
+    const v = cross(axis,u);
+    const vertices = [];
+    for (const [k,r,s=r] of rings) {
+      const center = mix(a,b,k);
+      for (const [x,y] of circle) vertices.push(add(center,add(mul(u,r*x),mul(v,s*y))));
+    }
+    solid(vertices);
+  }
+  function block(center,w,h,d) {
+    const vertices = [];
+    for (const x of [-w/2,w/2]) for (const y of [-h/2,h/2])
+      for (const z of [-d/2,d/2]) vertices.push(add(center,[x,y,z]));
+    solid(vertices);
+  }
+
+  const period = 1.07 - speed*.145;
+  const cycle = phase + 5 + (t<player.stop ? -1 : 1)*distance/(period*speed);
+  const stride = speed*period/4;
+  const swing = .62*gait*cos(2*PI*cycle);
+  const hip = [.01-.13*duck, .895-.047*swing*swing-.33*duck,
+    .017*gait*sin(2*PI*cycle)+.042*pivotStep];
+  for (const sign of [-1,1]) {
+    const step = (cycle+(sign+1)/4)%1;
+    const footTurn = max(0,sign*sin(2*PI*(t-player.stop)/player.pause));
+    const lift = gait*(step<.5 ? 0 : sin((step-.5)*2*PI)) + .48*footTurn*pivotStep;
+    const footX = sign*.115*(1-gait)+gait*stride*(step<.5 ? 1-4*step : -cos((step-.5)*2*PI));
+    const ankle = [footX,.095+.079*lift,sign*.117];
+    const joint = add(hip,[.035*sign*swing,0,sign*.105]);
+    // Two-bone IK keeps the planted boot fixed while the pelvis advances.
+    const delta = sub(ankle,joint);
+    const bend = Math.sqrt(max(0,.425**2 - (hypot(...delta)/2)**2));
+    const knee = add(mix(joint,ankle,.5),mul(unit(cross([0,0,1],delta)),bend));
+    limb(joint,knee,[[-.12,.115],[.25,.128],[.77,.095],[1,.083]]);
+    limb(knee,ankle,[[-.08,.08],[.36,.097],[.77,.074],[1,.068]]);
+    block(add(knee,[.063,0,0]),.098,.146,.156);
+    block(add(mix(joint,knee,.4),[0,0,.092*sign]),.158,.175,.08);
+    limb(add(ankle,[-.065,-.023,0]),add(ankle,[.205,-.045-.045*lift,0]),
+      [[0,.05,.064],[.28,.076,.078],[.92,.049,.072],[1,.033,.052]]);
+    limb(ankle,mix(ankle,knee,.32),[[0,.08],[1,.076]]);
+  }
+  // Twist the shoulders into the turn ahead of the hips.
+  const at = (x,y,z=0) => {
+    const reach = x + y*lean;
+    return add(hip,[reach*cos(scan)-z*sin(scan),y,reach*sin(scan)+z*cos(scan)]);
+  };
+  // Belt, carrier, magazine pouches, backpack and radio.
+  limb(at(0,-.09),at(.125,.585),[[0,.115,.18],[.23,.16,.20],[.76,.19,.259],[1,.14,.21]]);
+  block(at(.005,.066),.335,.11,.437);
+  limb(at(-.119,.163),at(-.086,.546),[[0,.085,.121],[.13,.112,.171],[.87,.128,.166],[1,.092,.13]]);
+  block(at(-.197,.32),.106,.182,.286);
+  block(at(-.17,.523,-.135),.075,.17,.073);
+  block(at(-.196,.658,-.135),.014,.16,.014);
+  for (const z of [-.126,0,.126]) block(at(.245,.291,z),.13,.187,.112);
+  // Neck, mask, helmet, visor, headset.
+  limb(at(.121,.514),at(.204,.734),[[0,.121],[1,.093]]);
+  limb(at(.234,.593),at(.195,.85),[[0,.076,.083],[.46,.12,.105],[1,.101]]);
+  limb(at(.186,.736),at(.181,.897),[[0,.161,.145],[.59,.149,.138],[.91,.102,.095],[1,.055]]);
+  block(at(.327,.735),.087,.066,.217);
+  block(at(.32,.785),.137,.034,.234);
+  for (const s of [-1,1]) {
+    block(at(.147,.709,.122*s),.094,.12,.05);
+    const shoulder = at(.102-.045*s*swing,.498,s*.22);
+    const elbow = at(.085+.067*s*swing,.185,s*.293);
+    const ready = (1-gait)*(.09+.055*sin(phase*5));
+    const wrist = at(.365+.06*s*swing,.315+.059*s+.038*swing+ready,s*.153);
+    limb(shoulder,elbow,[[-.16,.084],[.16,.107],[.82,.087],[1,.078]]);
+    limb(elbow,wrist,[[-.08,.075],[.33,.081],[1,.052]]);
+    limb(wrist,add(wrist,[.127,.063,0]),[[0,.058],[.58,.071],[1,.047]]);
+    if (s===1) {
+      const grip = add(wrist,[.089,.048,0]);
+      block(add(grip,[.048,.025,0]),.022,.129,.043);
+      solid([[.05,0,-.01],[.05,.05,.01],[.21,.124,0],[.32,.169,0],[.21,.067,0]]
+        .map(p => add(grip,p)));
+    }
+  }
+  return {mask,screen,top:1.845-.33*duck};
+}
+
+function track(player,t) {
+  const {mask,screen,top} = body(player,t);
+  const corners = [];
+  for (const y of [-.035,top]) for (const z of [-.37,.37])
+    for (const x of [-.58,.91]) corners.push(screen([x,y,z]));
+  line([[0,0],corners[0]],pink,.85);
+  for (let i=0; i<8; i++) for (const bit of [1,2,4]) {
+    if (!(i&bit)) line([corners[i],corners[i+bit]],pink,.85);
+  }
+  ctx.strokeStyle = pink;
+  ctx.lineWidth = 2.6;
+  ctx.stroke(mask);
+  ctx.fillStyle = '#020102';
+  ctx.fill(mask);
+}
+
+// Recessed bays in a dark concrete wall. Its furthest face is at z=6,
+// well in front of the closest patrol. Only the tracking pass sees through it.
+function corridor() {
+  function face(points,color) {
+    ctx.fillStyle=color;
+    ctx.fill(polygon(points.map(project)));
+  }
+  function panel(l,r,b,t,z,color) {
+    face([[l,b,z],[r,b,z],[r,t,z],[l,t,z]],color);
+  }
+  const wall = ctx.createLinearGradient(0,-focal*.6,0,focal*.3);
+  wall.addColorStop(0,'#010103');
+  wall.addColorStop(.64,'#100e15');
+  wall.addColorStop(1,'#050407');
+  const span = Math.ceil(width/focal)+2;
+  for (let i=-span; i<=span; i++) {
+    const x = i*3.6-1.37;
+    panel(x,x+3.59,0,7,6,wall);
+    for (const y of [.14,1.25,2.5,3.75]) panel(x,x+3.6,y,y+.012,5.99,'#020104');
+    for (const dx of [.34,3.26]) for (const y of [.28,1.1,1.4,2.35,2.65,3.6]) {
+      panel(x+dx,x+dx+.025,y,y+.025,5.98,'#040306');
+    }
+    for (const sign of [-1,1]) {
+      const a=x+sign*.115;
+      face([[a,0,6],[a,0,5.26],[a,6,5.26],[a,6,6]],'#030205');
+    }
+    panel(x-.115,x+.115,0,6,5.26,'#0c0a10');
+    panel(x-.115,x-.107,0,6,5.25,'#1a131e');
+    panel(x-.115,x+.115,2.87,3.02,5.25,'#050307');
+    panel(x-.093,x+.093,2.919,2.94,5.24,'#962152');
+    face([[x,0,6],[x+3.6,0,6],[x+3.6,0,1],[x,0,1]],'#09080c');
+    line([[x,0,6],[x,0,1]].map(project),'#010102');
+  }
+  for (let z=5.9; z>1; z-=1.2) line([[-20,0,z],[20,0,z]].map(project),'#020204');
+  const shade=ctx.createRadialGradient(0,0,0,0,0,hypot(width,height)*.53);
+  shade.addColorStop(0,'#0000');
+  shade.addColorStop(1,'#000f');
+  ctx.fillStyle=shade;
+  ctx.fillRect(-width,-height,width*2,height*2);
+}
+
+// Only the outside edge of the first-person knife is visible.
+function knife(t) {
+  const scale = min(height/760,width/710);
+  ctx.save();
+  ctx.translate(width-112*scale,height-55*scale+sin(t*3.3)*3*scale);
+  ctx.scale(scale,scale);
+  ctx.rotate(.49+.018*sin(t*2.6));
+  const blade = new Path2D('M-335 -34 L-208 -41 -185 -33 -143 -33 ' +
+    'l5 6 5 -6 5 6 5 -6 5 6 5 -6 5 6 5 -6 5 6 5 -6 ' +
+    'L-65 -33 -52 -23 -26 -23 -27 -44 -11 -42 -4 -19 ' +
+    '115 -16 129 -25 147 -23 154 21 137 31 117 21 ' +
+    '-4 21 -11 46 -28 47 -23 32 -205 32 Z');
+  const fade = ctx.createLinearGradient(-335,0,35,0);
+  ['#66fcff','#7571ff','#cc4eff',pink,'#ff915c',pink].forEach((c,i)=>fade.addColorStop(i/5,c));
+  ctx.strokeStyle = fade;
+  ctx.lineWidth = 1.6/scale;
+  ctx.stroke(blade);
+  ctx.restore();
+}
+
+function scene(t) {
+  ctx.clearRect(0,0,width,height);
+  ctx.save();
+  ctx.translate(width/2,height/2);
+  ctx.save();
+  cameraX = sway(t);
+  ctx.translate(0,bob(t));
+  corridor();
+  ctx.restore();
+
+  // Freeze each pose at its capture position, independent of later camera motion.
+  const driftSpeed = min(height*.057,width*.077);
+  for (const p of players) {
+    while (p.poses.length*poseInterval <= t) {
+      const time = p.poses.length*poseInterval;
+      cameraX = sway(time);
+      p.poses.push({mask:body(p,time).mask,time});
+    }
+    ctx.globalAlpha=.32;
+    p.poses.forEach(({mask,time},i) => {
+      // Hold for one beat, then move equal distances right and up.
+      const offset = max(0,t-time-poseInterval)*driftSpeed;
+      ctx.save();
+      ctx.translate(offset,bob(time)-offset);
+      ctx.fillStyle=rainbow[(i+p.color)%rainbow.length];
+      ctx.fill(mask);
+      ctx.restore();
+    });
+    ctx.globalAlpha=1;
+  }
+  ctx.save();
+  cameraX = sway(t);
+  ctx.translate(0,bob(t));
+  for (const p of players) track(p,t);
+  ctx.restore();
+  ctx.fillStyle=pink;
+  ctx.fillRect(-1,-1,2,2);
+  for (let i=0;i<4;i++) {
+    ctx.fillRect(5,-1.5,12,3);
+    ctx.rotate(PI/2);
+  }
+  ctx.restore();
+  knife(t);
+}
+
+function frame(now) {
+  const elapsed = now - start;
+  if (elapsed >= 3000 && elapsed < 8000) {
+    warning.hidden = true;
+    scene((elapsed-3000)/1000);
+  } else if (elapsed >= 8000 && elapsed < 9200) {
+    warning.hidden = true;
+    ctx.fillStyle = rainbow[Math.floor((elapsed-8000)/100)];
+    ctx.fillRect(0,0,width,height);
+  } else if (elapsed >= 9200) {
+    location.replace(skip.href);
+    return;
+  }
+  requestAnimationFrame(frame);
+}
+
+start = performance.now();
+requestAnimationFrame(frame);
+addEventListener('keydown', event => {
+  if (event.key === 'Escape') location.replace(skip.href);
+});
+</script>
+</body>
+</html>
